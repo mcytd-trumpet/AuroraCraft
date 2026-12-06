@@ -47,6 +47,9 @@ public class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+        /* A lost EGL context invalidates every texture, so always rebuild the
+         * engine state from scratch; nativeShutdown is a no-op on first run. */
+        NativeBridge.nativeShutdown();
         NativeBridge.nativeInit(getContext().getAssets());
         NativeBridge.nativeSetRenderDistance(prefs.renderDistance());
         NativeBridge.nativeSetDayTime(prefs.dayTime());

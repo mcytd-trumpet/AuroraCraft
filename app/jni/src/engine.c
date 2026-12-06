@@ -77,7 +77,9 @@ static int load_default_skin(void) {
 
 int engine_init(void) {
     if (g.inited) return 1;
+    AAssetManager *mgr = g.assets;   /* set by nativeInit before we get here */
     memset(&g, 0, sizeof(g));
+    g.assets = mgr;
     g.cfg.render_dist = 4;
     g.cfg.fov = 70.0f;
     g.cfg.day_time = 0.32f;
@@ -460,9 +462,12 @@ Java_com_auroracraft_core_NativeBridge_nativePing(JNIEnv *env, jclass cls, jstri
     ServerStatus st;
     net_ping(h ? h : "", port, &st, 5000);
     free(h);
+    char motd[NET_STR];
+    snprintf(motd, sizeof(motd), "%s", st.motd);
+    for (char *c = motd; *c; c++) if (*c == '|') *c = '/';
     char out[1024];
     if (st.ok) {
-        snprintf(out, sizeof(out), "ok|%s|%d|%d|%s|%d", st.motd, st.online, st.max_players,
+        snprintf(out, sizeof(out), "ok|%s|%d|%d|%s|%d", motd, st.online, st.max_players,
                  st.version, st.latency_ms);
     } else {
         snprintf(out, sizeof(out), "err|%s", st.error);
