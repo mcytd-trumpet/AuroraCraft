@@ -344,7 +344,8 @@ public class MainActivity extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(col);
+        panel.addView(col, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         SkinView skin = new SkinView(this);
         col.addView(skin, new LinearLayout.LayoutParams(
