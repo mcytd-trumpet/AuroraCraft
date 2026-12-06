@@ -7,6 +7,12 @@ use crate::pool::Pool;
 use crate::world::*;
 use glow::HasContext;
 use khronos_egl as egl;
+use std::os::raw::c_void;
+
+extern "C" {
+    fn dlopen(filename: *const std::os::raw::c_char, flag: i32) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const std::os::raw::c_char) -> *mut c_void;
+}
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::channel;
@@ -344,10 +350,27 @@ fn render_loop(
         .map_err(|e| format!("eglMakeCurrent: {e:?}"))?;
     let _ = egl.swap_interval(display, 1);
 
+    // Some mobile drivers only expose core GL entry points through dlsym.
+    let gles_lib = unsafe {
+        dlopen(
+            b"libGLESv3.so\0".as_ptr() as *const std::os::raw::c_char,
+            2, // RTLD_NOW
+        )
+    };
     let gl = unsafe {
-        glow::Context::from_loader_function(|s| match egl.get_proc_address(s) {
-            Some(f) => f as *const _,
-            None => std::ptr::null(),
+        glow::Context::from_loader_function(|s| {
+            if let Some(f) = egl.get_proc_address(s) {
+                return f as *const _;
+            }
+            if !gles_lib.is_null() {
+                if let Ok(name) = std::ffi::CString::new(s) {
+                    let p = dlsym(gles_lib, name.as_ptr());
+                    if !p.is_null() {
+                        return p as *const _;
+                    }
+                }
+            }
+            std::ptr::null()
         })
     };
     unsafe {
@@ -440,7 +463,7 @@ fn render_loop(
             nb,
         } => {
             let pad = Padded::new(&center, [nb[0].as_ref(), nb[1].as_ref(), nb[2].as_ref(), nb[3].as_ref()]);
-            let data = mesh(&pad);
+            let data = mesh(&pad, cx * CHUNK as i32, cz * CHUNK as i32);
             Msg::Mesh { cx, cz, data }
         }
     });
@@ -506,7 +529,11 @@ fn render_loop(
         let inp = engine.take_input();
         player.yaw -= inp.dx * 0.0028;
         player.pitch = (player.pitch - inp.dy * 0.0028).clamp(-1.52, 1.52);
-        step_player(&mut player, &inp, dt, &chunks);
+        let foot_cx = (player.pos.x / CHUNK as f32).floor() as i32;
+        let foot_cz = (player.pos.z / CHUNK as f32).floor() as i32;
+        if chunks.contains_key(&(foot_cx, foot_cz)) {
+            step_player(&mut player, &inp, dt, &chunks);
+        }
 
         // ---- stream chunks ----
         let pcx = (player.pos.x / CHUNK as f32).floor() as i32;

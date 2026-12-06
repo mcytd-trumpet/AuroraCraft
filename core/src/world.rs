@@ -304,7 +304,7 @@ pub struct MeshData {
 
 const UV: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
 
-pub fn mesh(pad: &Padded) -> MeshData {
+pub fn mesh(pad: &Padded, origin_x: i32, origin_z: i32) -> MeshData {
     let mut opaque = Vec::with_capacity(4096);
     let mut water = Vec::with_capacity(1024);
     let mut triangles = 0u32;
@@ -331,7 +331,7 @@ pub fn mesh(pad: &Padded) -> MeshData {
                         continue;
                     }
                     let layer = tile_for(id, fi) as f32;
-                    let base = [x as f32, y as f32, z as f32];
+                    let base = [x as f32 + origin_x as f32, y as f32, z as f32 + origin_z as f32];
                     for (vi, v) in face.verts.iter().enumerate() {
                         let px = base[0] + v[0];
                         let py = base[1] + v[1];

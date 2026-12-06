@@ -87,6 +87,9 @@ pub extern "system" fn Java_com_auroracraft_launcher_core_NativeBridge_startGame
         }
         Err(_) => {
             unsafe { ANativeWindow_release(win) };
+            if let Some(e) = engine_ref() {
+                e.running.store(false, Ordering::SeqCst);
+            }
             JNI_FALSE
         }
     }

@@ -11,7 +11,7 @@ JAVA="$JAVA_HOME/bin/java"
 JAVAC="$JAVA_HOME/bin/javac"
 KEYTOOL="$JAVA_HOME/bin/keytool"
 VARIANT="${1:-debug}"
-VERSION_NAME="0.1.0"
+VERSION_NAME="0.0.1"
 VERSION_CODE="1"
 ABIS="${ABIS:-arm64-v8a x86_64}"
 BUILD="$ROOT/build"
@@ -74,8 +74,17 @@ for abi in $ABIS; do
   cp "$BUILD/cargo/$rust_target/release/libauroracraft_core.so" "$BUILD/libauroracraft_core_$abi.so"
 done
 
-# 5. keystores --------------------------------------------------------------
-if [ "$VARIANT" = "debug" ]; then
+# 5. signing ----------------------------------------------------------------
+# Default: every build (debug AND release label) is signed with the debug key.
+# A store key is only used when AC_RELEASE_KEY=1 is set explicitly.
+if [ "${AC_RELEASE_KEY:-0}" = "1" ]; then
+  KS="${RELEASE_KEYSTORE:-/workspace/AuroraCraft-signing/release.keystore}"
+  CRED="${RELEASE_CREDENTIALS:-/workspace/AuroraCraft-signing/release-credentials.txt}"
+  KSPASS="$(grep '^storePassword=' "$CRED" | cut -d= -f2-)"
+  KEYPASS="$(grep '^keyPassword=' "$CRED" | cut -d= -f2-)"
+  ALIAS="$(grep '^keyAlias=' "$CRED" | cut -d= -f2-)"
+  echo "!! signing with RELEASE key"
+else
   KS="$SECRETS/debug.keystore"
   KSPASS="android"; ALIAS="androiddebugkey"; KEYPASS="android"
   if [ ! -f "$KS" ]; then
@@ -83,26 +92,9 @@ if [ "$VARIANT" = "debug" ]; then
       -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
       -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
   fi
-  OUTDIR="$DIST/debug"
-else
-  KS="${RELEASE_KEYSTORE:-/workspace/AuroraCraft-signing/release.keystore}"
-  CRED="${RELEASE_CREDENTIALS:-/workspace/AuroraCraft-signing/release-credentials.txt}"
-  if [ ! -f "$KS" ]; then
-    mkdir -p "$(dirname "$KS")"
-    KSPASS="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)"
-    ALIAS="auroracraft"; KEYPASS="$KSPASS"
-    "$KEYTOOL" -genkeypair -keystore "$KS" -storepass "$KSPASS" -keypass "$KEYPASS" \
-      -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10000 \
-      -dname "CN=AuroraCraft,O=AuroraCraft,C=CN" >/dev/null 2>&1
-    printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n" "$KSPASS" "$KEYPASS" "$ALIAS" > "$CRED"
-    chmod 600 "$CRED" "$KS"
-  else
-    KSPASS="$(grep '^storePassword=' "$CRED" | cut -d= -f2-)"
-    KEYPASS="$(grep '^keyPassword=' "$CRED" | cut -d= -f2-)"
-    ALIAS="$(grep '^keyAlias=' "$CRED" | cut -d= -f2-)"
-  fi
-  OUTDIR="$DIST/release"
+  echo "-- signing with DEBUG key"
 fi
+if [ "$VARIANT" = "debug" ]; then OUTDIR="$DIST/debug"; else OUTDIR="$DIST/release"; fi
 mkdir -p "$OUTDIR"
 
 # 6. package per ABI --------------------------------------------------------
