@@ -1,0 +1,11 @@
+build/
+dist/
+target/
+core/target/
+core/.cargo/config.toml
+*.keystore
+release-credentials.txt
+*.apk
+.idea/
+*.iml
+local.properties
