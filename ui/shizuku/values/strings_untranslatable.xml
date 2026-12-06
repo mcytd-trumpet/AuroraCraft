@@ -1,0 +1,5 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="support_email" translatable="false">shizukuplus-support@thejaustin.com</string>
+
+    <string name="help_url" translatable="false">https://github.com/thejaustin/ShizukuPlus/wiki</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="status_ok">#81C784</color>
+    <color name="status_error">#E57373</color>
+    <color name="status_warn">#FFB74D</color>
+
+    <!-- Night tints of the hero gradient kept slightly deeper. -->
+    <color name="hero_start">#1B1E44</color>
+    <color name="hero_end">#332A63</color>
+    <color name="hero_on">#F1EEFF</color>
+    <color name="scrim">#99101014</color>
+    <color name="transparent">#00000000</color>
+</resources>

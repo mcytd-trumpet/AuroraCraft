@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="AuroraCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">18dp</item>
+        <item name="android:layout_marginBottom">14dp</item>
+        <item name="android:elevation">1dp</item>
+    </style>
+
+    <style name="AuroraTitle">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">?attr/auroraOnSurface</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
+    <style name="AuroraSectionTitle">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">?attr/auroraOnSurface</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:layout_marginBottom">10dp</item>
+    </style>
+
+    <style name="AuroraBody">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/auroraOnSurfaceVariant</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <style name="AuroraLabel">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">?attr/auroraOnSurfaceVariant</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:letterSpacing">0.04</item>
+    </style>
+
+    <style name="AuroraInput">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">?attr/auroraOnSurface</item>
+        <item name="android:textColorHint">?attr/auroraOnSurfaceVariant</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="AuroraBtnPrimary">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:textColor">?attr/auroraOnPrimary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:gravity">center</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
+    <style name="AuroraBtnTonal">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_button_tonal</item>
+        <item name="android:textColor">?attr/auroraOnPrimaryContainer</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="AuroraBtnGhost">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:background">@drawable/bg_button_ghost</item>
+        <item name="android:textColor">?attr/auroraOnSurface</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="AuroraIconButton">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:background">@drawable/bg_icon_button</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">?attr/auroraOnSurface</item>
+    </style>
+
+    <style name="AuroraChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">38dp</item>
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:textColor">?attr/auroraOnSurface</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+</resources>

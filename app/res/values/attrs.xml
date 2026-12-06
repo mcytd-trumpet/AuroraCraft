@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Semantic colours are theme attributes so the in-app theme switch can
+         override the system dark mode without recreating resources. -->
+    <attr name="auroraBg" format="color" />
+    <attr name="auroraSurface" format="color" />
+    <attr name="auroraSurfaceHigh" format="color" />
+    <attr name="auroraOnSurface" format="color" />
+    <attr name="auroraOnSurfaceVariant" format="color" />
+    <attr name="auroraPrimary" format="color" />
+    <attr name="auroraOnPrimary" format="color" />
+    <attr name="auroraPrimaryContainer" format="color" />
+    <attr name="auroraOnPrimaryContainer" format="color" />
+    <attr name="auroraOutline" format="color" />
+    <attr name="auroraRipple" format="color" />
+</resources>

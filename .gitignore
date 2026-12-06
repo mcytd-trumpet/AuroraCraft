@@ -1,0 +1,18 @@
+# build output
+build/
+*.apk
+*.keystore
+
+# generated Minecraft art (run tools/build_assets.py with your own asset pack)
+assets/atlas.bin
+assets/ui.bin
+assets/atlas_index.txt
+assets/minecraft_ui/
+assets_raw/
+
+# ide / gradle (the project intentionally has no Gradle build)
+.gradle/
+local.properties
+.idea/
+*.iml
+.DS_Store

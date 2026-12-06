@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light palette (Material 3 baseline, same hues ShizukuPlus uses) -->
+    <color name="status_ok">#2E7D32</color>
+    <color name="status_error">#C62828</color>
+    <color name="status_warn">#E65100</color>
+
+    <color name="hero_start">#262A5E</color>
+    <color name="hero_end">#4A3B8C</color>
+    <color name="hero_on">#FFFFFF</color>
+    <color name="scrim">#66101014</color>
+    <color name="transparent">#00000000</color>
+</resources>

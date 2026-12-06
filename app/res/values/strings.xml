@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AuroraCraft</string>
+    <string name="app_tagline">原生 C 渲染核心 · Minecraft 1.21 客户端</string>
+    <string name="hero_badge">C11 · OpenGL ES 3.0 · 零 GC 帧循环</string>
+
+    <string name="section_server">服务器</string>
+    <string name="proto_badge">协议 767</string>
+    <string name="server_hint">真实 TCP 握手：先 ping 获取 MOTD 与在线人数，再进入离线登录流程。</string>
+    <string name="label_host">服务器地址</string>
+    <string name="hint_host">mc.example.com</string>
+    <string name="label_port">端口</string>
+    <string name="label_player">玩家名</string>
+    <string name="hint_player">Steve</string>
+    <string name="action_ping">检测延迟</string>
+    <string name="action_connect">连接服务器</string>
+    <string name="status_idle">尚未连接任何服务器</string>
+
+    <string name="section_skin">皮肤（LiteSkin）</string>
+    <string name="skin_source">littleskin.cn</string>
+    <string name="skin_default">内置默认皮肤</string>
+    <string name="skin_hint">输入 LittleSkin 角色名自动拉取 64×64 皮肤，也可以从相册导入。</string>
+    <string name="hint_skin_name">LittleSkin 角色名</string>
+    <string name="action_fetch">拉取</string>
+    <string name="action_pick_skin">从相册选择皮肤文件</string>
+
+    <string name="section_render">渲染距离</string>
+    <string name="distance_value">4 区块</string>
+    <string name="distance_hint">每个区块 16×96×16，网格在 C 侧构建，距离越远内存占用越高。</string>
+
+    <string name="action_play">进入世界</string>
+    <string name="action_settings">设置</string>
+    <string name="version_line">v0.1.0 · core 0.1</string>
+
+    <string name="action_exit">退出</string>
+    <string name="loading_world">正在生成地形…</string>
+    <string name="action_back">返回</string>
+
+    <string name="settings_title">设置</string>
+    <string name="theme_title">外观</string>
+    <string name="theme_hint">深色 / 浅色主题与动画来自 ShizukuPlus 的资源体系，跟随系统或手动指定。</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="day_time_title">日光时间</string>
+    <string name="day_time_value">08:00</string>
+    <string name="day_time_hint">拖动以预览日出、正午、黄昏与夜晚的天空与光照。</string>
+
+    <string name="about_title">关于</string>
+    <string name="about_body">AuroraCraft 是一个完全重写的 Android 客户端骨架：Java 只负责窗口与原生 UI，世界、网格、皮肤、网络全部在 C 侧完成。</string>
+    <string name="about_stack">渲染 OpenGL ES 3.0 · 纹理图集 909 张方块 · 皮肤 64×64 · 无第三方运行时依赖</string>
+
+    <string name="toast_ping_running">正在连接服务器…</string>
+    <string name="toast_skin_fetching">正在从 LittleSkin 拉取皮肤…</string>
+    <string name="toast_skin_ok">皮肤已应用</string>
+    <string name="toast_skin_fail">皮肤拉取失败：</string>
+    <string name="toast_need_host">请先填写服务器地址</string>
+    <string name="toast_connected">已进入服务器登录流程</string>
+</resources>

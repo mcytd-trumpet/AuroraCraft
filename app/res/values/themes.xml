@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Aurora.Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="auroraBg">#0E0E12</item>
+        <item name="auroraSurface">#1A1A20</item>
+        <item name="auroraSurfaceHigh">#24242C</item>
+        <item name="auroraOnSurface">#EDEAF2</item>
+        <item name="auroraOnSurfaceVariant">#BDB8C8</item>
+        <item name="auroraPrimary">#B1B8DF</item>
+        <item name="auroraOnPrimary">#161C43</item>
+        <item name="auroraPrimaryContainer">#2E3663</item>
+        <item name="auroraOnPrimaryContainer">#DDE1FF</item>
+        <item name="auroraOutline">#4A4754</item>
+        <item name="auroraRipple">#33FFFFFF</item>
+
+        <item name="android:windowBackground">?attr/auroraBg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">?attr/auroraPrimary</item>
+        <item name="android:windowAnimationStyle">@style/AuroraWindowAnimation</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <style name="Theme.Aurora.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="auroraBg">#F4F2FA</item>
+        <item name="auroraSurface">#FFFBFE</item>
+        <item name="auroraSurfaceHigh">#EDE7F6</item>
+        <item name="auroraOnSurface">#1C1B1F</item>
+        <item name="auroraOnSurfaceVariant">#49454F</item>
+        <item name="auroraPrimary">#3F51B5</item>
+        <item name="auroraOnPrimary">#FFFFFF</item>
+        <item name="auroraPrimaryContainer">#DDE1FF</item>
+        <item name="auroraOnPrimaryContainer">#0A1466</item>
+        <item name="auroraOutline">#CAC4D0</item>
+        <item name="auroraRipple">#22000000</item>
+
+        <item name="android:windowBackground">?attr/auroraBg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">?attr/auroraPrimary</item>
+        <item name="android:windowAnimationStyle">@style/AuroraWindowAnimation</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <!-- Default entry theme; ThemeManager overrides it per user preference. -->
+    <style name="Theme.Aurora" parent="Theme.Aurora.Dark" />
+
+    <style name="AuroraWindowAnimation">
+        <item name="android:activityOpenEnterAnimation">@anim/activity_app_launch_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/activity_app_launch_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/activity_app_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/activity_app_close_exit</item>
+    </style>
+
+</resources>
