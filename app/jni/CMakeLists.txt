@@ -11,6 +11,7 @@ add_library(aurora SHARED
         src/player.c
         src/skin.c
         src/hud.c
+        src/raster.c
         src/net.c
         src/engine.c)
 

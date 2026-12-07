@@ -14,7 +14,7 @@ NDK="${ANDROID_NDK_ROOT:-$SDK/ndk/android-ndk-r27c}"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
 OUT="$ROOT/build"
-APK_NAME="AuroraCraft-0.1.1-debug.apk"
+APK_NAME="AuroraCraft-0.1.2-debug.apk"
 
 ABIS=("$@")
 if [ ${#ABIS[@]} -eq 0 ]; then
@@ -59,8 +59,8 @@ echo "==> resources (aapt2)"
     -A "$ROOT/assets" \
     --min-sdk-version 24 \
     --target-sdk-version 35 \
-    --version-code 101 \
-    --version-name 0.1.1 \
+    --version-code 102 \
+    --version-name 0.1.2 \
     --auto-add-overlay \
     "$OUT/res/resources.zip"
 

@@ -349,6 +349,7 @@ static void build_mesh(World *w, Chunk *c) {
                     /* tangent axes for ambient occlusion */
                     int axis = f / 2;
                     int t1 = (axis + 1) % 3, t2 = (axis + 2) % 3;
+                    float q[4][6];
                     for (int k = 0; k < 4; k++) {
                         const int *cp = FACE_C[f][k];
                         int s1 = cp[t1] * 2 - 1;
@@ -359,11 +360,21 @@ static void build_mesh(World *w, Chunk *c) {
                         int bb = opaque(w, nx + o2[0], ny + o2[1], nz + o2[2]);
                         int cc = opaque(w, nx + oc[0], ny + oc[1], nz + oc[2]);
                         int ao = (a && bb) ? 0 : 3 - (a + bb + cc);
-                        float light = FACE_SHADE[f] * (0.62f + 0.126f * (float)ao);
-                        float uu = uv[0] + (uv[2] - uv[0]) * FACE_UV[f][k][0];
-                        float vv = uv[1] + (uv[3] - uv[1]) * FACE_UV[f][k][1];
-                        vb_push(&vb, (float)(wx + cp[0]), (float)(y + cp[1]), (float)(wz + cp[2]),
-                                uu, vv, light);
+                        q[k][0] = (float)(wx + cp[0]);
+                        q[k][1] = (float)(y + cp[1]);
+                        q[k][2] = (float)(wz + cp[2]);
+                        q[k][3] = uv[0] + (uv[2] - uv[0]) * FACE_UV[f][k][0];
+                        q[k][4] = uv[1] + (uv[3] - uv[1]) * FACE_UV[f][k][1];
+                        q[k][5] = FACE_SHADE[f] * (0.62f + 0.126f * (float)ao);
+                    }
+                    /* A quad is two triangles, and GL_TRIANGLES cannot reuse the
+                     * fourth vertex: emitting only 4 vertices made every face a
+                     * single triangle plus a degenerate one that borrowed the
+                     * next face's corners, which shredded the whole mesh. */
+                    static const int TRI[6] = {0, 1, 2, 0, 2, 3};
+                    for (int t = 0; t < 6; t++) {
+                        const float *vp = q[TRI[t]];
+                        vb_push(&vb, vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
                     }
                 }
             }
@@ -428,15 +439,48 @@ static int sphere_visible(const mat4 *vp, vec3 c, float r) {
     return 1;
 }
 
-void world_render(World *w, const mat4 *vp, vec3 eye, int render_dist) {
+void world_render(World *w, const mat4 *vp, vec3 eye, int render_dist, int painter) {
     int n = 2 * w->radius + 1;
-    for (int i = 0; i < n * n; i++) {
+    int total = n * n;
+    if (total > 4096) total = 4096;
+
+    static int order[4096];
+    static float depth[4096];
+    int count = 0;
+
+    float maxd = (float)(render_dist * 16) * (float)(render_dist * 16);
+    for (int i = 0; i < total; i++) {
         Chunk *c = &w->chunks[i];
         if (!c->ready || c->verts == 0 || c->vbo == 0) continue;
         vec3 center = v3(c->cx * 16.0f + 8.0f, 32.0f, c->cz * 16.0f + 8.0f);
         float dx = center.x - eye.x, dz = center.z - eye.z;
-        if (dx * dx + dz * dz > (float)(render_dist * 16) * (float)(render_dist * 16)) continue;
+        float d2 = dx * dx + dz * dz;
+        if (d2 > maxd) continue;
         if (!sphere_visible(vp, center, 60.0f)) continue;
+        order[count] = i;
+        depth[count] = d2;
+        count++;
+    }
+
+    if (painter) {
+        /* far to near, so a nearer chunk always overwrites a farther one when
+         * depth testing is unavailable */
+        for (int i = 1; i < count; i++) {
+            int oi = order[i];
+            float od = depth[i];
+            int j = i - 1;
+            while (j >= 0 && depth[j] < od) {
+                order[j + 1] = order[j];
+                depth[j + 1] = depth[j];
+                j--;
+            }
+            order[j + 1] = oi;
+            depth[j + 1] = od;
+        }
+    }
+
+    for (int k = 0; k < count; k++) {
+        Chunk *c = &w->chunks[order[k]];
         glBindBuffer(GL_ARRAY_BUFFER, c->vbo);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
         glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));

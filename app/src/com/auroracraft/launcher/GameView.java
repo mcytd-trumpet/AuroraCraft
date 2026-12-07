@@ -51,6 +51,7 @@ public class GameView extends GLSurfaceView implements GLSurfaceView.Renderer {
          * engine state from scratch; nativeShutdown is a no-op on first run. */
         NativeBridge.nativeShutdown();
         NativeBridge.nativeInit(getContext().getAssets());
+        NativeBridge.nativeSetMode(prefs.renderMode());
         NativeBridge.nativeSetRenderDistance(prefs.renderDistance());
         NativeBridge.nativeSetDayTime(prefs.dayTime());
         NativeBridge.nativeSetTheme(com.auroracraft.ui.ThemeManager.isDark(getContext()));

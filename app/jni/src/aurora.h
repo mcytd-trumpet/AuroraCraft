@@ -53,7 +53,7 @@ double aurora_now(void);
 /* ----------------------------------------------------------------- atlas */
 
 typedef struct {
-    char name[40];
+    char name[64];   /* longest tile name in the shipped atlas is 41 bytes */
     int x, y, w, h;
 } AtlasEntry;
 
@@ -63,6 +63,9 @@ typedef struct {
     int count;
     AtlasEntry *entries;
     int fallback;
+    /* CPU copy of the RGBA pixels.  The software rasterizer samples this
+     * directly, because it cannot read back from a GPU texture cheaply. */
+    uint8_t *pixels;
 } Atlas;
 
 /* Loads the binary atlas produced by tools/build_assets.py ("AUA1"). */
@@ -71,12 +74,14 @@ int atlas_find(const Atlas *a, const char *name);
 /* Returns UV rect of an entry index (or the fallback tile when idx < 0). */
 void atlas_uv(const Atlas *a, int idx, float uv[4]);
 void atlas_free(Atlas *a);
+/* Releases the CPU copy once a texture will only ever be drawn by the GPU. */
+void atlas_drop_pixels(Atlas *a);
 
 /* --------------------------------------------------------------- shaders */
 
 typedef struct {
     GLuint prog;
-    GLint u_vp, u_campos, u_fog_color, u_fog_start, u_fog_end, u_light;
+    GLint u_vp, u_campos, u_fog_color, u_fog_start, u_fog_end, u_light, u_tex;
 } TerrainProgram;
 
 typedef struct {
@@ -95,6 +100,8 @@ typedef struct {
 } ModelProgram;
 
 void gfx_build_programs(TerrainProgram *t, SkyProgram *s, SpriteProgram *sp, ModelProgram *m);
+/* 1 when a magenta probe triangle reaches the framebuffer. */
+int gfx_selfcheck(void);
 
 /* ---------------------------------------------------------------- world */
 
@@ -157,7 +164,8 @@ void world_shutdown(World *w);
 Chunk *world_chunk_at(World *w, int cx, int cz, int create);
 /* Builds up to `budget` chunk meshes per call. Returns number built. */
 int world_update(World *w, float px, float py, float pz, int budget);
-void world_render(World *w, const mat4 *vp, vec3 eye, int render_dist);
+/* painter=1 sorts chunks far to near for the depth-test-free fallback. */
+void world_render(World *w, const mat4 *vp, vec3 eye, int render_dist, int painter);
 
 /* --------------------------------------------------------------- player */
 
@@ -198,6 +206,60 @@ void skin_free(Skin *s);
 void skin_draw_player(const Skin *s, const Player *p, const mat4 *vp, float light);
 void skin_set_model_uniform(GLint loc);
 int world_pending(const World *w);
+
+/* --------------------------------------------------------- render ladder */
+
+/* Ordered from fastest to most conservative.  The engine walks down this
+ * ladder whenever a level cannot produce a usable frame, so a driver quirk or
+ * a rejected shader ends in a visible (if uglier) picture instead of a black
+ * screen.  RQ_SCANLINE is the floor: it never touches depth testing,
+ * culling or the vertex pipeline. */
+typedef enum {
+    RQ_AUTO = 0,   /* choose at runtime from measured frame time */
+    RQ_FAST,       /* batched chunk VBOs, AO, fog, shader sky */
+    RQ_COMPAT,     /* no AO, no fog, flat sky, no player model */
+    RQ_LOWEND,     /* no depth test, painter sorted, untextured */
+    RQ_SCANLINE,   /* CPU raycast, one band of scanlines per frame */
+    RQ_COUNT
+} RenderQuality;
+
+typedef struct {
+    int requested;     /* user selection, RQ_* */
+    int level;         /* level actually running, RQ_FAST..RQ_SCANLINE */
+    int selfcheck;     /* 1 probe drew, 0 probe failed, -1 not run */
+    float frame_ms;    /* smoothed cpu frame time */
+    int downgrades;
+    char reason[64];
+} RenderState;
+
+/* Software rasterizer: perspective raycast into the voxel grid, emitting one
+ * band of scanlines per call so a single frame is spread across several
+ * vsyncs instead of stalling the render thread. */
+typedef struct {
+    int w, h;
+    int rows_done;
+    int ready;
+    GLuint tex;
+    GLuint vbo;
+    uint8_t *rgba;
+} Raster;
+
+typedef struct {
+    vec3 eye;
+    vec3 dir;
+    float fov;          /* vertical degrees */
+    float daylight;     /* 0..1 */
+    vec3 horizon;
+    vec3 zenith;
+    float fog_end;      /* blocks */
+} RasterView;
+
+int raster_init(Raster *r, int w, int h);
+void raster_free(Raster *r);
+/* Renders up to `rows` scanlines; returns 1 once the whole frame is filled. */
+int raster_step(Raster *r, const World *w, const Atlas *atlas, const RasterView *v, int rows);
+/* Blits the finished buffer as a fullscreen quad through the sprite program. */
+void raster_blit(Raster *r, const SpriteProgram *sp);
 
 /* ------------------------------------------------------------------ hud */
 
@@ -259,6 +321,16 @@ void engine_shutdown(void);
 void engine_set_render_dist(int d);
 void engine_set_day_time(float t);
 void engine_set_theme(int dark);
+/* 0..RQ_COUNT-1; RQ_AUTO re-enables the adaptive ladder. */
+void engine_set_quality(int q);
+/* 0 auto, 1 native locked, 2 external GL, 3 software scanline. */
+void engine_set_mode(int mode);
+int engine_mode(void);
+/* Scans ':' separated directories for a MobileGlues drop-in.  Returns
+ * "found|<dir>|<count>|<kind>" or "missing|". */
+const char *engine_probe_backend(const char *dirs);
+int engine_quality(void);
+const char *engine_render_report(void);
 void engine_stats(char *buf, int len);
 void engine_set_status(const char *s);
 void engine_toggle_camera(void);

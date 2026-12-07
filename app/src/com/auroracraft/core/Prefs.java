@@ -7,6 +7,12 @@ import android.content.SharedPreferences;
 public final class Prefs {
 
     public static final int THEME_SYSTEM = 0;
+
+    /** Render engine selection, mirrored by engine_set_mode() on the C side. */
+    public static final int RENDER_AUTO = 0;        /* native GLES, adapts */
+    public static final int RENDER_NATIVE = 1;      /* native GLES, locked fast */
+    public static final int RENDER_MOBILEGLUES = 2; /* external GL drop-in */
+    public static final int RENDER_SOFTWARE = 3;    /* cpu scanline */
     public static final int THEME_LIGHT = 1;
     public static final int THEME_DARK = 2;
 
@@ -63,6 +69,14 @@ public final class Prefs {
 
     public void setDayTime(float v) {
         sp.edit().putFloat("day_time", v).apply();
+    }
+
+    public int renderMode() {
+        return sp.getInt("render_mode", RENDER_AUTO);
+    }
+
+    public void setRenderMode(int v) {
+        sp.edit().putInt("render_mode", v).apply();
     }
 
     public String skinName() {

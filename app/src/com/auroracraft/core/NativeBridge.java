@@ -36,6 +36,15 @@ public final class NativeBridge {
 
     public static native void nativeSetStatus(String status);
 
+    /** 0 auto, 1 native locked, 2 external GL, 3 software scanline. */
+    public static native void nativeSetMode(int mode);
+
+    /** "level|selfcheck|fps|frameMs|pending|downgrades|reason" */
+    public static native String nativeRenderReport();
+
+    /** Scans ':' separated dirs for a MobileGlues drop-in. */
+    public static native String nativeProbeBackend(String dirs);
+
     public static native void nativeSetRenderDistance(int distance);
 
     public static native void nativeSetDayTime(float time);

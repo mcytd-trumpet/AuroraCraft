@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/stat.h>
 #include <android/asset_manager_jni.h>
 
 static struct {
@@ -37,7 +38,19 @@ static struct {
     float last_look_x, last_look_y;
     float day_time;
     int jump_down;
+    /* render ladder */
+    Raster raster;
+    RenderState render;
+    int quality_auto;          /* 1 while following the adaptive ladder */
+    float frame_ms_avg;        /* smoothed frame time used by the ladder */
+    int slow_frames, fast_frames;
+    int raster_band;           /* scanlines per frame at RQ_SCANLINE */
+    int probe_done;
+    int backend;               /* 0 native gles, 1 mobileglues, 2 software */
 } g;
+
+static const char *QUALITY_NAME[] = {"auto", "fast", "safe", "lowend", "scanline"};
+static int ensure_raster(void);
 
 /* ------------------------------------------------------------- helpers */
 
@@ -93,7 +106,11 @@ int engine_init(void) {
         return 0;
     }
     if (!atlas_load(&g.ui, g.assets, "ui.bin")) AURORA_LOG("engine: ui atlas missing");
-    if (!atlas_load(&g.font, g.assets, "font.bin")) AURORA_LOG("engine: font atlas missing");
+    if (!atlas_load(&g.font, g.assets, "font.bin")) AURORA_LOG("engine: ui atlas missing");
+    /* only the block atlas needs a CPU mirror (software rasterizer); the UI and
+     * font atlases are drawn by the GPU alone */
+    atlas_drop_pixels(&g.ui);
+    atlas_drop_pixels(&g.font);
 
     block_registry_init(&g.atlas);
     gfx_build_programs(&g.terrain, &g.sky, &g.sprite, &g.model);
@@ -105,7 +122,20 @@ int engine_init(void) {
 
     glGenVertexArrays(1, &g.vao);
     glBindVertexArray(g.vao);
+    /* GLES 3 starts with every vertex attribute array disabled.  Without these
+     * calls glDrawArrays reads the constant default (0,0,0,1) for every vertex,
+     * so every triangle collapses to a single point and nothing is rasterized -
+     * the classic "engine runs, screen is blank" symptom. */
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glEnableVertexAttribArray(2);
     build_sky();
+
+    g.render.requested = RQ_AUTO;
+    g.render.level = RQ_FAST;
+    g.render.selfcheck = -1;
+    g.quality_auto = 1;
+    g.probe_done = 0;
 
     uint32_t seed = (uint32_t)time(NULL);
     world_init(&g.world, g.cfg.render_dist, seed);
@@ -123,9 +153,10 @@ int engine_init(void) {
 
     g.inited = 1;
     g.last_time = aurora_now();
-    AURORA_LOG("engine ready (renders %d chunks, GL %s)",
-               (2 * g.cfg.render_dist + 1) * (2 * g.cfg.render_dist + 1),
-               (const char *)glGetString(GL_VERSION));
+    AURORA_LOG("engine ready (renders %d chunks)", (2 * g.cfg.render_dist + 1) * (2 * g.cfg.render_dist + 1));
+    AURORA_LOG("gl version : %s", (const char *)glGetString(GL_VERSION));
+    AURORA_LOG("gl renderer: %s", (const char *)glGetString(GL_RENDERER));
+    AURORA_LOG("gl vendor  : %s", (const char *)glGetString(GL_VENDOR));
     return 1;
 }
 
@@ -136,6 +167,11 @@ void engine_resize(int w, int h) {
     g.cfg.h = h;
     hud_resize(w, h);
     glViewport(0, 0, w, h);
+    if (g.raster.ready) {
+        /* resolution follows the surface, so rebuild rather than stretch */
+        raster_free(&g.raster);
+        if (g.render.level == RQ_SCANLINE) ensure_raster();
+    }
 }
 
 void engine_set_render_dist(int d) {
@@ -258,8 +294,140 @@ static void sky_colors(float *h_zen_r, float *h_zen_g, float *h_zen_b,
     *h_hor_r = hor.x; *h_hor_g = hor.y; *h_hor_b = hor.z;
 }
 
+/* ------------------------------------------------------- render ladder */
+
+static int ensure_raster(void) {
+    if (g.raster.ready) return 1;
+    int sw = g.cfg.w > 0 ? g.cfg.w : 640;
+    int sh = g.cfg.h > 0 ? g.cfg.h : 360;
+    int mn = sw < sh ? sw : sh;
+    if (mn < 1) mn = 360;
+    /* keep the long edge near 320 px: the software path is a floor, not a
+     * target, and every extra pixel costs a whole ray */
+    float scl = 180.0f / (float)mn;
+    int rw = (int)((float)sw * scl + 0.5f);
+    int rh = (int)((float)sh * scl + 0.5f);
+    if (rw < 64) rw = 64;
+    if (rh < 48) rh = 48;
+    return raster_init(&g.raster, rw, rh);
+}
+
+static void set_level(int lvl, const char *why) {
+    if (lvl < RQ_FAST) lvl = RQ_FAST;
+    if (lvl > RQ_SCANLINE) lvl = RQ_SCANLINE;
+    if (lvl == g.render.level) return;
+    int down = lvl > g.render.level;
+    g.render.level = lvl;
+    if (down) g.render.downgrades++;
+    snprintf(g.render.reason, sizeof(g.render.reason), "%s", why ? why : "");
+    AURORA_LOG("render ladder -> %s (%s)", QUALITY_NAME[lvl], why ? why : "");
+    if (lvl == RQ_SCANLINE) ensure_raster();
+}
+
+static void run_selfcheck(void) {
+    if (g.render.selfcheck != -1) return;
+    if (g.cfg.w <= 0 || g.cfg.h <= 0) return;
+    if (gfx_selfcheck()) {
+        g.render.selfcheck = 1;
+        return;
+    }
+    g.render.selfcheck = 0;
+    if (g.render.requested == RQ_AUTO) set_level(RQ_SCANLINE, "gpu probe failed");
+}
+
+/* Walks the ladder from measured frame time: one step down after ~1.5 s above
+ * 40 ms, one step back up after ~10 s below 15 ms.  Hysteresis on both sides
+ * keeps it from oscillating. */
+static void ladder_update(float frame_ms) {
+    g.render.frame_ms = g.render.frame_ms * 0.85f + frame_ms * 0.15f;
+    if (g.render.requested != RQ_AUTO) return;
+    if (g.render.frame_ms > 40.0f) { g.slow_frames++; g.fast_frames = 0; }
+    else if (g.render.frame_ms < 15.0f) { g.fast_frames++; g.slow_frames = 0; }
+    else { g.slow_frames = 0; g.fast_frames = 0; }
+
+    if (g.slow_frames > 90 && g.render.level < RQ_SCANLINE) {
+        char why[48];
+        snprintf(why, sizeof(why), "%.0f ms/frame", g.render.frame_ms);
+        set_level(g.render.level + 1, why);
+        g.slow_frames = 0;
+    } else if (g.fast_frames > 600 && g.render.level > RQ_FAST) {
+        set_level(g.render.level - 1, "frame time recovered");
+        g.fast_frames = 0;
+    }
+}
+
+static void draw_gpu(const mat4 *vp, vec3 eye, vec3 right, vec3 up, vec3 fwd,
+                     vec3 zen, vec3 hor, float night, float daylight) {
+    int lvl = g.render.level;
+    float fog_end = (float)g.cfg.render_dist * 16.0f;
+
+    if (lvl == RQ_FAST) {
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glUseProgram(g.sky.prog);
+        float a = g.cfg.day_time * 6.2831853f;
+        glUniform3f(g.sky.u_cam_right, right.x, right.y, right.z);
+        glUniform3f(g.sky.u_cam_up, up.x, up.y, up.z);
+        glUniform3f(g.sky.u_cam_fwd, fwd.x, fwd.y, fwd.z);
+        glUniform3f(g.sky.u_sun_dir, cosf(a), sinf(a), 0.25f);
+        glUniform1f(g.sky.u_night, night);
+        glUniform3f(g.sky.u_horizon, hor.x, hor.y, hor.z);
+        glUniform3f(g.sky.u_zenith, zen.x, zen.y, zen.z);
+        glBindBuffer(GL_ARRAY_BUFFER, g.sky_vbo);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void *)0);
+        glEnableVertexAttribArray(0);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(GL_TRUE);
+    }
+
+    int painter = (lvl >= RQ_LOWEND);
+    if (painter) {
+        /* no depth buffer and no back-face culling: two of the most common
+         * sources of driver-specific artefacts, at the cost of needing a far
+         * to near draw order */
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDepthMask(GL_FALSE);
+    }
+
+    glUseProgram(g.terrain.prog);
+    glUniformMatrix4fv(g.terrain.u_vp, 1, GL_FALSE, vp->m);
+    glUniform3f(g.terrain.u_campos, eye.x, eye.y, eye.z);
+    glUniform3f(g.terrain.u_fog_color, hor.x, hor.y, hor.z);
+    glUniform1f(g.terrain.u_fog_start, lvl == RQ_FAST ? fog_end * 0.55f : fog_end * 4.0f);
+    glUniform1f(g.terrain.u_fog_end, lvl == RQ_FAST ? fog_end : fog_end * 8.0f);
+    glUniform1f(g.terrain.u_light, daylight);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, g.atlas.tex);
+    glUniform1i(g.terrain.u_tex, 0);
+    int dist = lvl >= RQ_LOWEND ? (g.cfg.render_dist + 1) / 2 : g.cfg.render_dist;
+    if (dist < 2) dist = 2;
+    world_render(&g.world, vp, eye, dist, painter);
+
+    if (painter) {
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_CULL_FACE);
+        glDepthMask(GL_TRUE);
+    }
+
+    if (lvl == RQ_FAST && g.player.third_person && g.skin.ready) {
+        glUseProgram(g.model.prog);
+        glUniformMatrix4fv(g.model.u_vp, 1, GL_FALSE, vp->m);
+        glUniform1i(g.model.u_tex, 0);
+        glUniform1f(g.model.u_light, daylight);
+        glUniform3f(g.model.u_color, 1, 1, 1);
+        glBindTexture(GL_TEXTURE_2D, g.skin.tex);
+        glDisable(GL_CULL_FACE);
+        skin_draw_player(&g.skin, &g.player, vp, daylight);
+        glEnable(GL_CULL_FACE);
+    }
+}
+
 void engine_frame(float dt) {
     if (!g.inited) return;
+    /* a 0x0 viewport makes every projection degenerate; wait for onSurfaceChanged */
+    if (g.cfg.w <= 0 || g.cfg.h <= 0) return;
     if (dt > 0.1f) dt = 0.1f;
     g.cfg.day_time += dt / 600.0f;   /* 10 minute day */
     if (g.cfg.day_time > 1.0f) g.cfg.day_time -= 1.0f;
@@ -272,7 +440,10 @@ void engine_frame(float dt) {
         g.fps_frames = 0;
     }
 
-    world_update(&g.world, g.player.pos.x, g.player.pos.y, g.player.pos.z, 3);
+    /* terrain and meshes are built a few chunks per frame instead of all at
+     * once, so entering the world never blocks the render thread for seconds */
+    int mesh_budget = g.render.level >= RQ_LOWEND ? 2 : 3;
+    world_update(&g.world, g.player.pos.x, g.player.pos.y, g.player.pos.z, mesh_budget);
 
     vec3 move = v3(g.hud.joy_dx, -g.hud.joy_dy, -g.hud.joy_dy);
     if (move.z < -1) move.z = -1;
@@ -295,65 +466,164 @@ void engine_frame(float dt) {
     glViewport(0, 0, g.cfg.w, g.cfg.h);
     glClearColor(hr, hg, hb, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    /* reset every piece of state we depend on: the software path and the HUD
+     * both flip depth/cull/blend, and a lost EGL context silently resets them */
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glBindVertexArray(g.vao);
 
-    /* sky */
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    glUseProgram(g.sky.prog);
-    float a = g.cfg.day_time * 6.2831853f;
-    glUniform3f(g.sky.u_cam_right, right.x, right.y, right.z);
-    glUniform3f(g.sky.u_cam_up, up.x, up.y, up.z);
-    glUniform3f(g.sky.u_cam_fwd, fwd.x, fwd.y, fwd.z);
-    glUniform3f(g.sky.u_sun_dir, cosf(a), sinf(a), 0.25f);
-    glUniform1f(g.sky.u_night, night);
-    glUniform3f(g.sky.u_horizon, hr, hg, hb);
-    glUniform3f(g.sky.u_zenith, zr, zg, zb);
-    glBindBuffer(GL_ARRAY_BUFFER, g.sky_vbo);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void *)0);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_TRUE);
+    if (g.render.selfcheck == -1) run_selfcheck();
 
-    /* terrain */
-    float fog_end = (float)g.cfg.render_dist * 16.0f;
-    glUseProgram(g.terrain.prog);
-    glUniformMatrix4fv(g.terrain.u_vp, 1, GL_FALSE, vp.m);
-    glUniform3f(g.terrain.u_campos, eye.x, eye.y, eye.z);
-    glUniform3f(g.terrain.u_fog_color, hr, hg, hb);
-    glUniform1f(g.terrain.u_fog_start, fog_end * 0.55f);
-    glUniform1f(g.terrain.u_fog_end, fog_end);
-    glUniform1f(g.terrain.u_light, daylight);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, g.atlas.tex);
-    glUniform1i(glGetUniformLocation(g.terrain.prog, "uTex"), 0);
-    world_render(&g.world, &vp, eye, g.cfg.render_dist);
-
-    /* player model (third person or while flying) */
-    if (g.player.third_person && g.skin.ready) {
-        glUseProgram(g.model.prog);
-        glUniformMatrix4fv(g.model.u_vp, 1, GL_FALSE, vp.m);
-        glUniform1i(g.model.u_tex, 0);
-        glUniform1f(g.model.u_light, daylight);
-        glUniform3f(g.model.u_color, 1, 1, 1);
-        glBindTexture(GL_TEXTURE_2D, g.skin.tex);
-        glDisable(GL_CULL_FACE);
-        skin_draw_player(&g.skin, &g.player, &vp, daylight);
-        glEnable(GL_CULL_FACE);
+    if (g.render.level == RQ_SCANLINE) {
+        if (ensure_raster()) {
+            RasterView rv;
+            rv.eye = eye;
+            rv.dir = dir;
+            rv.fov = g.cfg.fov;
+            rv.daylight = daylight;
+            rv.horizon = v3(hr, hg, hb);
+            rv.zenith = v3(zr, zg, zb);
+            rv.fog_end = (float)g.cfg.render_dist * 16.0f;
+            /* one third of the scanlines per frame; the previous frame stays
+             * on screen meanwhile, so this reads as progressive refinement */
+            int band = g.raster.h / 3 + 1;
+            raster_step(&g.raster, &g.world, &g.atlas, &rv, band);
+            raster_blit(&g.raster, &g.sprite);
+        }
+    } else {
+        draw_gpu(&vp, eye, right, up, fwd, v3(zr, zg, zb), v3(hr, hg, hb), night, daylight);
     }
 
-    /* hud */
     glDisable(GL_DEPTH_TEST);
-    char stats[128];
-    snprintf(stats, sizeof(stats), "%.0f FPS", g.fps);
-    hud_draw(&g.ui, &g.font, &g.hud, &g.sprite, g.fps, g.player.pos,
-             g.status[0] ? g.status : NULL, g.cfg.dark_theme);
+    char status[300];
+    int n = snprintf(status, sizeof(status), "%s", QUALITY_NAME[g.render.level]);
+    if (g.render.selfcheck == 0 && n < (int)sizeof(status))
+        n += snprintf(status + n, sizeof(status) - (size_t)n, " probe-fail");
+    if (g.status[0] && n < (int)sizeof(status))
+        snprintf(status + n, sizeof(status) - (size_t)n, " · %s", g.status);
+    hud_draw(&g.ui, &g.font, &g.hud, &g.sprite, g.fps, g.player.pos, status, g.cfg.dark_theme);
     glEnable(GL_DEPTH_TEST);
+
+    ladder_update(dt * 1000.0f);
+}
+
+void engine_set_mode(int mode) {
+    if (mode < 0) mode = 0;
+    if (mode > 3) mode = 3;
+    switch (mode) {
+        case 0: g.backend = 0; engine_set_quality(RQ_AUTO); break;   /* native, adaptive */
+        case 1: g.backend = 0; engine_set_quality(RQ_FAST); break;   /* native, locked fast */
+        case 2: g.backend = 1; engine_set_quality(RQ_FAST); break;   /* external GL, experimental */
+        case 3: g.backend = 2; engine_set_quality(RQ_SCANLINE); break; /* cpu scanline */
+        default: break;
+    }
+    AURORA_LOG("render mode %d (backend %d)", mode, g.backend);
+}
+
+int engine_mode(void) {
+    if (g.backend == 2) return 3;
+    if (g.backend == 1) return 2;
+    return g.render.requested == RQ_AUTO ? 0 : 1;
+}
+
+/* Small substring search over the first bytes of a file; used to tell a real
+ * MobileGlues drop-in from an unrelated .so that happens to share the name. */
+static int file_contains(const char *path, const char *needle, long limit) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    char buf[8192 + 64];
+    size_t nl = strlen(needle);
+    size_t keep = 0;
+    long total = 0;
+    int hit = 0;
+    while (!hit && total < limit) {
+        size_t n = fread(buf + keep, 1, 8192, f);
+        if (n == 0) break;
+        total += (long)n;
+        size_t have = keep + n;
+        buf[have] = 0;
+        if (strstr(buf, needle)) hit = 1;
+        keep = nl > 1 ? nl - 1 : 0;
+        if (keep > have) keep = have;
+        memmove(buf, buf + have - keep, keep);
+    }
+    fclose(f);
+    return hit;
+}
+
+const char *engine_probe_backend(const char *dirs) {
+    static char out[768];
+    char list[1024];
+    snprintf(list, sizeof(list), "%s", dirs ? dirs : "");
+    char *save = NULL;
+    for (char *d = strtok_r(list, ":;", &save); d; d = strtok_r(NULL, ":;", &save)) {
+        static const char *names[] = {"libEGL.so", "libGLESv2.so", "libGL.so"};
+        char first[512] = {0};
+        int found = 0;
+        for (int i = 0; i < 3; i++) {
+            char p[768];
+            snprintf(p, sizeof(p), "%s/%s", d, names[i]);
+            struct stat st;
+            if (stat(p, &st) == 0 && st.st_size > 4096) {
+                found++;
+                if (!first[0]) snprintf(first, sizeof(first), "%s", p);
+            }
+        }
+        if (found) {
+            int mg = file_contains(first, "MobileGlues", 8 * 1024 * 1024);
+            snprintf(out, sizeof(out), "found|%s|%d|%s", d, found,
+                     mg ? "MobileGlues" : "unknown");
+            AURORA_LOG("backend probe: %s (%d libs, %s)", d, found, mg ? "MobileGlues" : "unknown");
+            return out;
+        }
+    }
+    snprintf(out, sizeof(out), "missing|");
+    return out;
+}
+
+void engine_set_quality(int q) {
+    if (q < 0) q = 0;
+    if (q >= RQ_COUNT) q = RQ_COUNT - 1;
+    g.render.requested = q;
+    g.slow_frames = 0;
+    g.fast_frames = 0;
+    g.render.frame_ms = 0;
+    if (q == RQ_AUTO) {
+        g.render.selfcheck = -1;
+        g.render.level = RQ_FAST;
+        g.render.downgrades = 0;
+        g.render.reason[0] = 0;
+        if (g.raster.ready) raster_free(&g.raster);
+    } else {
+        g.render.level = q;
+        g.render.selfcheck = 1;
+        if (q == RQ_SCANLINE) ensure_raster();
+        else if (g.raster.ready) raster_free(&g.raster);
+    }
+    AURORA_LOG("quality requested: %s", QUALITY_NAME[q]);
+}
+
+int engine_quality(void) { return g.render.level; }
+
+const char *engine_render_report(void) {
+    static char buf[192];
+    snprintf(buf, sizeof(buf), "%s|%d|%.0f|%.1f|%d|%d|%s",
+             QUALITY_NAME[g.render.level], g.render.selfcheck, (double)g.fps,
+             (double)g.render.frame_ms, world_pending(&g.world),
+             g.render.downgrades, g.render.reason);
+    return buf;
 }
 
 void engine_stats(char *buf, int len) {
-    snprintf(buf, len, "%.0f|%.1f|%.1f|%.1f|%d|%d", g.fps, g.player.pos.x, g.player.pos.y,
-             g.player.pos.z, world_pending(&g.world), g.player.on_ground);
+    snprintf(buf, len, "%.0f|%.1f|%.1f|%.1f|%d|%d|%s", (double)g.fps,
+             (double)g.player.pos.x, (double)g.player.pos.y, (double)g.player.pos.z,
+             world_pending(&g.world), g.player.on_ground, QUALITY_NAME[g.render.level]);
 }
 
 void engine_shutdown(void) {
@@ -363,6 +633,7 @@ void engine_shutdown(void) {
     atlas_free(&g.atlas);
     atlas_free(&g.ui);
     atlas_free(&g.font);
+    if (g.raster.ready) raster_free(&g.raster);
     if (g.vao) glDeleteVertexArrays(1, &g.vao);
     if (g.sky_vbo) glDeleteBuffers(1, &g.sky_vbo);
     memset(&g, 0, sizeof(g));
@@ -540,4 +811,26 @@ JNIEXPORT void JNICALL
 Java_com_auroracraft_core_NativeBridge_nativeShutdown(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     engine_shutdown();
+}
+
+JNIEXPORT void JNICALL
+Java_com_auroracraft_core_NativeBridge_nativeSetMode(JNIEnv *env, jclass cls, jint mode) {
+    (void)env; (void)cls;
+    engine_set_mode(mode);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_auroracraft_core_NativeBridge_nativeRenderReport(JNIEnv *env, jclass cls) {
+    (void)cls;
+    return (*env)->NewStringUTF(env, engine_render_report());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_auroracraft_core_NativeBridge_nativeProbeBackend(JNIEnv *env, jclass cls, jstring dirs) {
+    (void)cls;
+    char *d = jstr(env, dirs);
+    const char *r = engine_probe_backend(d);
+    jstring out = (*env)->NewStringUTF(env, r);
+    free(d);
+    return out;
 }

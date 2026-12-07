@@ -30,7 +30,7 @@
 
     <string name="action_play">进入世界</string>
     <string name="action_settings">设置</string>
-    <string name="version_line">v0.1.1 · core 0.1</string>
+    <string name="version_line">v0.1.2 · core 0.1</string>
 
     <string name="action_exit">退出</string>
     <string name="loading_world">正在生成地形…</string>
@@ -56,4 +56,15 @@
     <string name="toast_skin_fail">皮肤拉取失败：</string>
     <string name="toast_need_host">请先填写服务器地址</string>
     <string name="toast_connected">已进入服务器登录流程</string>
+
+    <string name="render_title">渲染引擎</string>
+    <string name="render_hint">自动模式按实测帧时间逐级降档：完整 → 兼容 → 无深度 → 软件逐行。降档只影响画质，不会中断游戏。</string>
+    <string name="render_auto">自动</string>
+    <string name="render_native">原生 GL</string>
+    <string name="render_mg">MobileGlues</string>
+    <string name="render_software">软件逐行</string>
+    <string name="render_state_idle">尚未检测外部 GL 实现</string>
+    <string name="render_mg_missing">未检测到 MobileGlues：把官方的 libEGL.so / libGL.so（arm64-v8a）放到 %1$s，或从 github.com/MobileGL-Dev/MobileGlues-release 获取</string>
+    <string name="render_mg_found">已检测到 %1$s：%2$s。当前内核直接使用 GLES，外部 GL 接管仍在开发中，已回退原生。</string>
+    <string name="render_state">当前：%1$s · %2$s</string>
 </resources>

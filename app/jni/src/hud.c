@@ -71,8 +71,9 @@ void hud_init(HudLayout *h) {
     memset(h, 0, sizeof(*h));
     h->jump = (HudButton){0.855f, 0.775f, 0.080f, 0.080f, 1};
     h->fly = (HudButton){0.735f, 0.885f, 0.055f, 0.055f, 1};
-    h->camera = (HudButton){0.930f, 0.090f, 0.052f, 0.052f, 1};
-    h->menu = (HudButton){0.070f, 0.090f, 0.052f, 0.052f, 1};
+    /* keep both clear of the top status strip (86 dpi px tall) */
+    h->camera = (HudButton){0.938f, 0.170f, 0.052f, 0.052f, 1};
+    h->menu = (HudButton){0.062f, 0.170f, 0.052f, 0.052f, 1};
     h->joy_cx = 0.175f;
     h->joy_cy = 0.760f;
     h->joy_r = 0.115f;
@@ -160,6 +161,11 @@ static SpriteVert g_group[MAX_SPRITES];
 
 static void flush(const SpriteProgram *sp) {
     if (g_batch_n == 0) return;
+    /* Sprite quads are emitted clockwise in screen space (y grows downward),
+     * which is the back face for GL's default CCW winding.  Leaving culling on
+     * silently discarded the entire HUD: the batch was submitted, nothing ever
+     * reached the framebuffer. 2D has no back faces, so just turn it off. */
+    glDisable(GL_CULL_FACE);
     glUseProgram(sp->prog);
     glUniform2f(sp->u_res, (float)g_w, (float)g_h);
     glUniform1i(sp->u_tex, 0);
@@ -183,6 +189,7 @@ static void flush(const SpriteProgram *sp) {
         glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(SpriteVert), (void *)(4 * sizeof(float)));
         glDrawArrays(GL_TRIANGLES, 0, n);
     }
+    glEnable(GL_CULL_FACE);
     g_batch_n = 0;
 }
 

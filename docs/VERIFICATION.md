@@ -151,3 +151,79 @@ activity_game:     nodes missing bounds: 0
 另外核对了 Java 侧 25 个 `R.id.*` 引用全部存在于 28 个已声明 id 中，排除 `findViewById` 返回 null 的 NPE。
 顺手修掉 `applyPing` 的数组越界隐患：原来只要 payload 有 2 段就索引 `parts[2..5]`，
 现在要求至少 6 段才走成功分支。
+
+## 8. 第二轮真机反馈：还是不渲染（0.1.1 → 0.1.2）
+
+用户设备是 GLES 3.2，进游戏后仍然没有任何画面。为了不再靠猜，这一轮把渲染管线搬到了主机上：
+用 Mesa 的 llvmpipe 提供真实 EGL + GLES 3.2，跑**同一份** `gfx.c` / `world.c` / `hud.c`，
+把 `glReadPixels` 的结果写成 PPM 再转 PNG 人眼检查。
+
+```
+GL_VERSION  : OpenGL ES 3.2 Mesa 25.2.8
+GL_RENDERER : llvmpipe (LLVM 20.1.2, 256 bits)
+atlas atlas.bin: 512x512, 909 entries
+programs: terrain=3 sky=6 sprite=9 model=12
+```
+
+在第一次成功出图之前，依次暴露出**四个独立的致命缺陷**，任何一个都足以黑屏：
+
+| # | 缺陷 | 后果 | 位置 |
+| --- | --- | --- | --- |
+| 1 | `glEnableVertexAttribArray` 从未调用 | GLES3 默认关闭顶点属性数组，所有顶点读到 (0,0,0,1)，三角形零面积 → 只有清屏色 | engine.c |
+| 2 | 每个方块面只写 4 个顶点却用 `GL_TRIANGLES` 绘制 | 每面只成一个三角形，第 4 个顶点与下一个面的顶点串位，整个网格错乱 | world.c `build_mesh` |
+| 3 | 图集条目名字长度 ≥ 40 时，游标只前进了截断后的长度 | 909 个条目的偏移全部错位，最后判定"像素数据截断"并 **放弃加载** → `engine_init` 返回 0 → 一帧都不画 | gfx.c `atlas_load` |
+| 4 | HUD 四边形是顺时针绕序，而 GL 默认剔除背面 | 摇杆、按钮、物品栏、准星全部被剔除；批次提交了，一个像素都没到帧缓冲 | hud.c `flush` |
+
+第 3 条是最隐蔽的：`atlas.bin` 文件本身完全正确（`1072237` 字节，`16 + 909 entries + 512×512×4` 严丝合缝），
+但解析器在遇到最长 41 字节的名字时少前进 2 字节，累积 192 字节偏差，最终把一次成功的加载判成失败。
+真机上表现为"进程还活着、日志里只有一行 truncated、然后永远黑屏"。
+
+修复后的验证：
+
+```
+$ EGL_PLATFORM=surfaceless ./host_render frame.ppm 0.9 -0.30 20
+spawn surface y=24, chunks ready=81
+pixels lit=518400/518400, edges=150169, mean=(150,172,202)
+wrote frame.ppm
+```
+
+三个视角的成图见 `docs/shots/`：远景地形、HUD、软件逐行。
+
+### 渲染档位（这一轮新增）
+
+按"最快→最稳"排成一条链，运行时不满足就往下走一档，只降画质不中断：
+
+| 档位 | 做法 | 依赖 |
+| --- | --- | --- |
+| `fast` | 区块 VBO 批渲染 + 视锥裁剪 + AO + 雾 + 天空着色器 | 全部 GL 特性 |
+| `safe` | 去掉天空着色器与第三人称模型，只清屏+地形 | 深度测试 |
+| `lowend` | 关深度测试、关背面剔除、画家算法远→近、渲染距离减半 | 只要能把三角形画出来 |
+| `scanline` | CPU 每像素 DDA 射线，逐条扫描线填充，分 3 帧完成一帧 | 只要能上传一张纹理 |
+
+降档触发条件：平滑帧时间 > 40 ms 持续 90 帧降一档；< 15 ms 持续 600 帧升一档；GPU 自检失败直接落到 `scanline`。
+自检的做法是画一个全屏洋红三角形再 `glReadPixels` 读中心像素 —— 这是唯一能在无人值守时区分
+"引擎在跑"和"引擎在跑且 GPU 真的在光栅化"的办法。
+
+### 分帧调度
+
+- 地形生成 + 网格构建：每帧 3 个区块（低档 2 个），按到玩家的距离排序入队
+- 软件光栅：每帧只填 1/3 的扫描行，`glTexSubImage2D` 按行段增量上传，画面渐进刷新
+- 图集上传：一次性（1 MB，不值得拆）
+
+### 软件光栅器的正确性
+
+主机端单独测过（`core_test/test_raster.c`）：朝下必命中地形、朝上必是天空、地平线必须两者都有、
+同一视角连续两次渲染逐字节一致。四条全过才接进引擎。
+
+### MobileGlues
+
+设置页新增"渲染引擎"：自动 / 原生 GL / MobileGlues / 软件逐行。
+MobileGlues 由 [MobileGL-Dev](https://github.com/MobileGL-Dev/MobileGlues-release) 维护（LGPL-2.1，
+最新 2.0.0 于 2026-08-09 发布），它的定位是**在宿主 GLES 3.x 之上提供桌面 GL**，供 PojavLauncher
+运行 Java 版 Minecraft 使用。当前实现是：扫描 `Android/data/com.auroracraft/files/mg`、应用私有
+`files/mg`、`/sdcard/MG` 下的 `libEGL.so` / `libGLESv2.so` / `libGL.so`，读 ELF 里的
+`MobileGlues` 标记确认来源，把结果显示在设置页。
+
+**没有做的事要说清楚**：接管它的 EGL/GL 需要把内核改造成"自建 EGL 线程 + 全部 gl* 走函数指针表"，
+并且着色器要出桌面 GLSL 版本。这部分没有在真机上验证过，这一版不做，选中后会明确提示并回退原生路径。
+官方插件签名的 SHA-256 是 `324f4efa…2ff5d5`，下载后应先用 `apksigner verify --print-certs` 核对。
