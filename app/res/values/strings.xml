@@ -30,7 +30,7 @@
 
     <string name="action_play">进入世界</string>
     <string name="action_settings">设置</string>
-    <string name="version_line">v0.1.0 · core 0.1</string>
+    <string name="version_line">v0.1.1 · core 0.1</string>
 
     <string name="action_exit">退出</string>
     <string name="loading_world">正在生成地形…</string>

@@ -1,43 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/main_scroll"
-    android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:layout_width="match_parent"
     android:background="?attr/auroraBg"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:scrollbars="none">
 
     <LinearLayout
-        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:animateLayoutChanges="false"
-        android:layoutAnimation="@anim/layout_animation_slide_bottom"
-        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:paddingBottom="26dp"
+        android:paddingEnd="16dp"
         android:paddingStart="16dp"
         android:paddingTop="30dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="26dp">
+        android:animateLayoutChanges="false"
+        android:layoutAnimation="@anim/layout_animation_slide_bottom"
+        android:orientation="vertical">
 
         <!-- hero -->
         <LinearLayout
-            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_width="match_parent"
             android:layout_marginBottom="16dp"
+            android:padding="22dp"
             android:background="@drawable/bg_hero"
             android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="22dp">
+            android:orientation="vertical">
 
             <ImageView
-                android:layout_width="54dp"
                 android:layout_height="54dp"
+                android:layout_width="54dp"
                 android:contentDescription="@string/app_name"
                 android:src="@drawable/logo" />
 
             <TextView
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
                 android:layout_marginTop="14dp"
                 android:text="@string/app_name"
                 android:textColor="@color/hero_on"
@@ -45,47 +46,51 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
                 android:layout_marginTop="4dp"
-                android:alpha="0.82"
                 android:text="@string/app_tagline"
                 android:textColor="@color/hero_on"
-                android:textSize="13sp" />
+                android:textSize="13sp"
+                android:alpha="0.82" />
 
             <TextView
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
                 android:layout_marginTop="14dp"
-                android:background="@drawable/bg_chip_hero"
+                android:paddingBottom="5dp"
+                android:paddingEnd="12dp"
                 android:paddingStart="12dp"
                 android:paddingTop="5dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="5dp"
+                android:background="@drawable/bg_chip_hero"
                 android:text="@string/hero_badge"
                 android:textColor="@color/hero_on"
                 android:textSize="11sp" />
         </LinearLayout>
 
         <!-- server -->
-        <LinearLayout style="@style/AuroraCard">
+        <LinearLayout
+            style="@style/AuroraCard"
+            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_marginBottom="14dp">
 
             <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="26dp"
                     android:layout_height="26dp"
+                    android:layout_width="26dp"
                     android:contentDescription="@string/section_server"
                     android:src="@drawable/ic_server_24"
                     android:tint="?attr/auroraPrimary" />
 
                 <TextView
-                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:text="@string/section_server"
@@ -94,60 +99,87 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_width="wrap_content"
                     android:text="@string/proto_badge"
                     android:textColor="?attr/auroraOnSurfaceVariant"
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <TextView style="@style/AuroraBody"
+            <TextView
+                style="@style/AuroraBody"
+                android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="@string/server_hint" />
 
-            <TextView style="@style/AuroraLabel" android:text="@string/label_host" />
+            <TextView
+                style="@style/AuroraLabel"
+                android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:layout_marginTop="10dp"
+                android:text="@string/label_host" />
 
             <EditText
-                android:id="@+id/et_host"
                 style="@style/AuroraInput"
+                android:id="@+id/et_host"
+                android:layout_height="46dp"
+                android:layout_width="match_parent"
                 android:hint="@string/hint_host"
-                android:inputType="textUri"
-                android:importantForAutofill="no" />
+                android:importantForAutofill="no"
+                android:inputType="textUri" />
 
             <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_marginTop="10dp"
                 android:orientation="horizontal">
 
                 <LinearLayout
-                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="0.36"
                     android:orientation="vertical">
 
-                    <TextView style="@style/AuroraLabel" android:text="@string/label_port" />
+                    <TextView
+                        style="@style/AuroraLabel"
+                        android:layout_height="wrap_content"
+                        android:layout_width="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/label_port" />
 
                     <EditText
-                        android:id="@+id/et_port"
                         style="@style/AuroraInput"
+                        android:id="@+id/et_port"
+                        android:layout_height="46dp"
+                        android:layout_width="match_parent"
                         android:hint="25565"
                         android:importantForAutofill="no"
                         android:inputType="number" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_weight="0.64"
                     android:orientation="vertical">
 
-                    <TextView style="@style/AuroraLabel" android:text="@string/label_player" />
+                    <TextView
+                        style="@style/AuroraLabel"
+                        android:layout_height="wrap_content"
+                        android:layout_width="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/label_player" />
 
                     <EditText
-                        android:id="@+id/et_name"
                         style="@style/AuroraInput"
+                        android:id="@+id/et_name"
+                        android:layout_height="46dp"
+                        android:layout_width="match_parent"
                         android:hint="@string/hint_player"
                         android:importantForAutofill="no"
                         android:inputType="text" />
@@ -155,51 +187,63 @@
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_marginTop="14dp"
                 android:orientation="horizontal">
 
                 <Button
-                    android:id="@+id/btn_ping"
                     style="@style/AuroraBtnTonal"
+                    android:id="@+id/btn_ping"
+                    android:layout_height="48dp"
+                    android:layout_width="0dp"
                     android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
                     android:text="@string/action_ping" />
 
                 <Button
-                    android:id="@+id/btn_connect"
                     style="@style/AuroraBtnPrimary"
+                    android:id="@+id/btn_connect"
+                    android:layout_height="48dp"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="@string/action_connect" />
             </LinearLayout>
 
             <TextView
-                android:id="@+id/tv_status"
                 style="@style/AuroraBody"
+                android:id="@+id/tv_status"
+                android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
                 android:layout_marginTop="12dp"
-                android:fontFamily="monospace"
                 android:text="@string/status_idle"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:fontFamily="monospace" />
         </LinearLayout>
 
         <!-- skin -->
-        <LinearLayout style="@style/AuroraCard">
+        <LinearLayout
+            style="@style/AuroraCard"
+            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_marginBottom="14dp">
 
             <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="26dp"
                     android:layout_height="26dp"
+                    android:layout_width="26dp"
                     android:contentDescription="@string/section_skin"
                     android:src="@drawable/ic_palette_24"
                     android:tint="?attr/auroraPrimary" />
 
                 <TextView
-                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:text="@string/section_skin"
@@ -208,58 +252,64 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_width="wrap_content"
                     android:text="@string/skin_source"
                     android:textColor="?attr/auroraOnSurfaceVariant"
                     android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_marginTop="14dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageView
                     android:id="@+id/iv_skin"
-                    android:layout_width="72dp"
                     android:layout_height="72dp"
+                    android:layout_width="72dp"
+                    android:padding="6dp"
                     android:background="@drawable/bg_preview_frame"
                     android:contentDescription="@string/section_skin"
-                    android:padding="6dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/logo" />
+                    android:src="@drawable/logo"
+                    android:scaleType="fitCenter" />
 
                 <LinearLayout
-                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_marginStart="14dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/tv_skin_state"
                         style="@style/AuroraSectionTitle"
+                        android:id="@+id/tv_skin_state"
+                        android:layout_height="wrap_content"
+                        android:layout_width="wrap_content"
                         android:layout_marginBottom="4dp"
                         android:text="@string/skin_default" />
 
                     <TextView
                         style="@style/AuroraBody"
+                        android:layout_height="wrap_content"
+                        android:layout_width="wrap_content"
                         android:text="@string/skin_hint" />
                 </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_marginTop="12dp"
                 android:orientation="horizontal">
 
                 <EditText
-                    android:id="@+id/et_skin_name"
                     style="@style/AuroraInput"
+                    android:id="@+id/et_skin_name"
+                    android:layout_height="46dp"
+                    android:layout_width="match_parent"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
                     android:hint="@string/hint_skin_name"
@@ -267,42 +317,48 @@
                     android:inputType="text" />
 
                 <Button
-                    android:id="@+id/btn_skin_fetch"
                     style="@style/AuroraBtnTonal"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/btn_skin_fetch"
+                    android:layout_height="48dp"
+                    android:layout_width="0dp"
                     android:layout_weight="0"
-                    android:paddingStart="16dp"
                     android:paddingEnd="16dp"
+                    android:paddingStart="16dp"
                     android:text="@string/action_fetch" />
             </LinearLayout>
 
             <Button
-                android:id="@+id/btn_skin_pick"
                 style="@style/AuroraBtnGhost"
-                android:layout_width="match_parent"
+                android:id="@+id/btn_skin_pick"
+                android:layout_height="44dp"
+                android:layout_width="wrap_content"
                 android:layout_marginTop="10dp"
                 android:text="@string/action_pick_skin" />
         </LinearLayout>
 
         <!-- performance -->
-        <LinearLayout style="@style/AuroraCard">
+        <LinearLayout
+            style="@style/AuroraCard"
+            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_marginBottom="14dp">
 
             <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="26dp"
                     android:layout_height="26dp"
+                    android:layout_width="26dp"
                     android:contentDescription="@string/section_render"
                     android:src="@drawable/ic_speed_24"
                     android:tint="?attr/auroraPrimary" />
 
                 <TextView
-                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:text="@string/section_render"
@@ -312,8 +368,8 @@
 
                 <TextView
                     android:id="@+id/tv_distance"
-                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_width="wrap_content"
                     android:text="@string/distance_value"
                     android:textColor="?attr/auroraPrimary"
                     android:textSize="13sp"
@@ -322,46 +378,50 @@
 
             <SeekBar
                 android:id="@+id/sb_distance"
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_marginTop="10dp"
                 android:max="6"
                 android:progress="2" />
 
             <TextView
                 style="@style/AuroraBody"
+                android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="@string/distance_hint" />
         </LinearLayout>
 
         <Button
             android:id="@+id/btn_play"
-            android:layout_width="match_parent"
             android:layout_height="56dp"
+            android:layout_width="match_parent"
             android:layout_marginTop="4dp"
             android:background="@drawable/bg_button_primary"
-            android:stateListAnimator="@null"
-            android:textColor="?attr/auroraOnPrimary"
-            android:textStyle="bold"
             android:text="@string/action_play"
-            android:textSize="16sp" />
+            android:textColor="?attr/auroraOnPrimary"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:stateListAnimator="@null" />
 
         <LinearLayout
-            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_width="match_parent"
             android:layout_marginTop="16dp"
             android:gravity="center"
             android:orientation="horizontal">
 
             <Button
-                android:id="@+id/btn_settings"
                 style="@style/AuroraBtnGhost"
+                android:id="@+id/btn_settings"
+                android:layout_height="44dp"
+                android:layout_width="wrap_content"
                 android:text="@string/action_settings" />
 
             <TextView
                 android:id="@+id/tv_version"
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_width="wrap_content"
                 android:layout_marginStart="12dp"
                 android:text="@string/version_line"
                 android:textColor="?attr/auroraOnSurfaceVariant"

@@ -174,7 +174,9 @@ public class MainActivity extends Activity {
 
     private void applyPing(String result) {
         String[] parts = result.split("\\|", -1);
-        if (parts.length >= 2 && "ok".equals(parts[0])) {
+        /* the native side always answers "ok|motd|online|max|version|latency",
+         * but an unexpected payload must not take the app down */
+        if (parts.length >= 6 && "ok".equals(parts[0])) {
             String motd = parts[1];
             String online = parts[2];
             String max = parts[3];

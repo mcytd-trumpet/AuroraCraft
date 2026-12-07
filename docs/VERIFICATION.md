@@ -107,3 +107,47 @@ $ curl ... /skin/Steve.png → 64x32      # 旧版皮肤，SkinStore.normalize()
 | 在 1.21 服务端完整进入 Play 状态 | 未实现（见 ROADMAP P1） |
 
 装到设备上的第一件事建议：`adb logcat -s AuroraCore` 看 `engine ready` 与 `atlas ... entries` 两行日志。
+
+## 7. 首轮真机反馈：启动即崩（0.1.0 → 0.1.1）
+
+真机日志：
+
+```
+InflateException: Binary XML file line #104 in layout/activity_main:
+  You must supply a layout_width attribute.
+```
+
+根因不是机型兼容，是**布局写错了**：`activity_main` 里第 104 行起的 `<TextView>` 只写了
+`style="@style/AuroraBody"`，而当时的 `AuroraBody` / `AuroraLabel` / `AuroraSectionTitle`
+三个文本样式**没有定义 layout_width / layout_height**（`AuroraCard`、`AuroraInput`、
+`AuroraButton*` 里是定义了的，所以只有文本类 View 触发）。`LayoutParams` 读不到宽度时
+直接抛 `UnsupportedOperationException`，Activity 在 `setContentView` 阶段就挂了。
+
+静态检查为什么漏了：aapt2 的 link 阶段只校验资源引用，不校验 View 的布局参数；
+`javac` 更不可能知道。唯一能发现它的环节是"真正 inflate 一次"，而当时没有设备也没有模拟器。
+
+修复与防复发：
+
+1. 所有 `layout_*` 参数从 style 里移出，**逐条写进标签**（共 87 条），style 只保留视觉属性。
+   这样无论 `Theme.obtainStyledAttributes` 对 `style` 的解析行为如何，`LayoutParams`
+   都能直接读到。
+2. 新增 `tools/check_layout.py`，构建前强制运行，检查：
+   - 每个 View 必须有显式 `layout_width` / `layout_height`（或由 style 提供）
+   - `layout_weight` 的父节点必须是 LinearLayout
+   - `@drawable/@string/@style/@anim/@color/@layout` 引用是否都能解析
+   - 同一文件内 id 是否重复
+3. `build.sh` 里 `javac ... | grep -v Note || true` 会吞掉编译错误，改为先落日志再判退出码。
+
+验证方式（没有设备时能做到的最硬的一层）：反查**编译产物**里每个节点的属性，而不是只看源码。
+
+```
+$ aapt2 dump xmltree --file res/layout/activity_main.xml AuroraCraft-0.1.1-debug.apk \
+    | <统计每个 E: 节点是否带 layout_width/layout_height>
+activity_main:     nodes missing bounds: 0
+activity_settings: nodes missing bounds: 0
+activity_game:     nodes missing bounds: 0
+```
+
+另外核对了 Java 侧 25 个 `R.id.*` 引用全部存在于 28 个已声明 id 中，排除 `findViewById` 返回 null 的 NPE。
+顺手修掉 `applyPing` 的数组越界隐患：原来只要 payload 有 2 段就索引 `parts[2..5]`，
+现在要求至少 6 段才走成功分支。

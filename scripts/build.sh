@@ -14,12 +14,17 @@ NDK="${ANDROID_NDK_ROOT:-$SDK/ndk/android-ndk-r27c}"
 BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
 OUT="$ROOT/build"
-APK_NAME="AuroraCraft-0.1.0-debug.apk"
+APK_NAME="AuroraCraft-0.1.1-debug.apk"
 
 ABIS=("$@")
 if [ ${#ABIS[@]} -eq 0 ]; then
     ABIS=("arm64-v8a")
 fi
+
+echo "==> layout audit"
+# A view without android:layout_width only fails at runtime, as an
+# InflateException on the user's phone.  Gate the build on it instead.
+python3 "$ROOT/tools/check_layout.py"
 
 echo "==> clean"
 rm -rf "$OUT/res" "$OUT/classes" "$OUT/dex" "$OUT/gen" "$OUT/apk" "$OUT/unsigned.apk"
@@ -54,17 +59,24 @@ echo "==> resources (aapt2)"
     -A "$ROOT/assets" \
     --min-sdk-version 24 \
     --target-sdk-version 35 \
-    --version-code 100 \
-    --version-name 0.1.0 \
+    --version-code 101 \
+    --version-name 0.1.1 \
     --auto-add-overlay \
     "$OUT/res/resources.zip"
 
 echo "==> java"
 find "$ROOT/app/src" "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
-javac -encoding UTF-8 -source 8 -target 8 -nowarn \
-    -bootclasspath "$PLATFORM" \
-    -classpath "$PLATFORM" \
-    -d "$OUT/classes" @"$OUT/sources.txt" 2>&1 | grep -v "^Note:" || true
+# Do not pipe javac into grep: the pipe used to swallow compile errors and let
+# a stale classes/ directory get packaged.  Fail loudly instead.
+if ! javac -encoding UTF-8 -source 8 -target 8 -nowarn \
+        -bootclasspath "$PLATFORM" \
+        -classpath "$PLATFORM" \
+        -d "$OUT/classes" @"$OUT/sources.txt" > "$OUT/javac.log" 2>&1; then
+    cat "$OUT/javac.log"
+    echo "javac FAILED" >&2
+    exit 1
+fi
+grep -v "^Note:" "$OUT/javac.log" || true
 
 echo "==> dex (d8)"
 find "$OUT/classes" -name "*.class" > "$OUT/classes.txt"
